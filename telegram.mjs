@@ -2,14 +2,19 @@
 // wasm/telegram_table.mjs holds the tool names, descriptions, the app address and the texts. The owner's account is read
 // through the owner's TRI CLAW (service vibee-render), which holds the logged-in session; this file forwards the call to its /mcp.
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import * as S from './wasm/telegram_table.mjs';
 
 const W = (await WebAssembly.instantiate(readFileSync(new URL('./wasm/telegram.wasm', import.meta.url)), {})).instance.exports;
 W._initialize?.();
 const count = (s, re) => (s.match(re) || []).length;
 
+// Owner's agent key: env var wins; fallback is the owner's protected secrets file
+// outside any repo (mode 600). The value is never logged, pasted, or copied.
+const keyFile = () => { try { return readFileSync(homedir() + '/.dsh/secrets/vibee-agent-key', 'utf8').trim(); } catch { return ''; } };
+
 async function call(i, a) {
-  const args = {}, kind = S.TG_ARG[i], key = process.env[S.KEY_ENV] || '';
+  const args = {}, kind = S.TG_ARG[i], key = process.env[S.KEY_ENV] || keyFile();
   if (kind === S.A_CHAT) {
     const c = String(a.chat ?? '');
     if (!W.chat_ok(c.length, count(c, /[0-9]/g), c[0] === '-', c[0] === '@', count(c, /[A-Za-z0-9_]/g))) throw new Error(S.CHAT_BAD_TEXT);
